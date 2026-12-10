@@ -1,0 +1,48 @@
+name: vohive2
+
+services:
+  vohive:
+    # 默认使用工作流发布到 ghcr.io 的镜像；本地构建后可改为 vohive2:2.1.0
+    image: ${VOHIVE_IMAGE:-ghcr.io/undirectlookable/vohive2:2.1.0}
+    container_name: vohive2
+    restart: unless-stopped
+
+    # bridge 网络，仅暴露管理端口（https）
+    network_mode: bridge
+    ports:
+      - "7575:7575"
+      # 如需使用 WebRTC 通话媒体，可同时映射程序绑定的 UDP 10000 端口：
+      # - "10000:10000/udp"
+
+    # config/ 中包含默认配置、数据库、日志、TLS 证书，必须持久化
+    volumes:
+      - vohive2-config:/app/config
+      # 内置 Modem、USB Modem、PC/SC 读卡器都通过 /dev 访问；
+      # 直接挂载整个 /dev，避免设备节点增删后的固定映射问题。
+      - /dev:/dev
+
+    # 不加 privileged，只放开字符设备（Modem 的 tty/USB、读卡器所在 usbfs 等）。
+    # 如果设备仍然无法访问，可先排查宿主机 ModemManager 是否占用了 tty。
+    device_cgroup_rules:
+      - "c *:* rwm"
+
+    # 不需要额外的 Linux capabilities；禁止提权
+    security_opt:
+      - no-new-privileges:true
+
+    # 内存限制 128MB（如通话/多模块场景不够，可用环境变量覆盖）
+    mem_limit: ${VOHIVE_MEM_LIMIT:-128m}
+    memswap_limit: ${VOHIVE_MEM_LIMIT:-128m}
+
+    # 限制容器日志：单文件 10MB，最多 3 个
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    stop_grace_period: 30s
+
+volumes:
+  vohive2-config:
+    name: vohive2-config

@@ -1,0 +1,9 @@
+.git
+.github
+config
+scripts
+compose.yml
+build.sh
+README.md
+.env
+*.log
